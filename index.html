@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000926">
 <meta name="description" content="Sistema de orçamentos e gestão de serviços da FS ELÉTRICA.">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="FS Orçamentos">
@@ -338,6 +338,26 @@ async function printDoc(){
   host=document.createElement("div");
   host.style.cssText="position:absolute;left:0;top:0;width:794px;z-index:-1;background:#fff";
   host.appendChild(clone);document.body.appendChild(host);
+  // Converte cada SVG em imagem com tamanho fixo: o html2canvas desenha SVG sem largura/altura de forma errada (causava o cabeçalho amarelo).
+  clone.querySelectorAll("svg").forEach(svg=>{
+   try{
+    const r=svg.getBoundingClientRect(),cs=getComputedStyle(svg);
+    if(!r.width||!r.height)return;
+    svg.querySelectorAll("polygon,polyline,path,circle,rect,line").forEach(el=>{
+     const c=getComputedStyle(el);
+     if(!el.hasAttribute("fill"))el.setAttribute("fill",c.fill);
+     if(!el.hasAttribute("stroke")&&c.stroke&&c.stroke!=="none"){el.setAttribute("stroke",c.stroke);el.setAttribute("stroke-width",c.strokeWidth);el.setAttribute("stroke-linecap",c.strokeLinecap);el.setAttribute("stroke-linejoin",c.strokeLinejoin);}
+    });
+    svg.setAttribute("xmlns","http://www.w3.org/2000/svg");
+    svg.setAttribute("width",r.width);svg.setAttribute("height",r.height);
+    const img=new Image();
+    img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+    img.className=svg.getAttribute("class")||"";img.alt="";
+    img.style.cssText="position:"+cs.position+";left:"+cs.left+";top:"+cs.top+";right:"+cs.right+";bottom:"+cs.bottom+";z-index:"+cs.zIndex+";width:"+r.width+"px;height:"+r.height+"px;max-width:none;max-height:none;object-fit:fill;display:"+(cs.display==="inline"?"block":cs.display)+";margin:"+cs.margin+";flex:none";
+    svg.replaceWith(img);
+   }catch(e){}
+  });
+  await Promise.all([...clone.querySelectorAll("img")].map(i=>i.decode?i.decode().catch(()=>{}):null));
   window.scrollTo(0,0);
   await new Promise(r=>setTimeout(r,300));
   const worker=html2pdf().set({
@@ -541,7 +561,8 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){window.ad
  // Instalação PWA quando o navegador oferecer o fluxo nativo.
  let deferredInstall=null;const installButton=$id('installAppBtn');
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;if(installButton)installButton.hidden=false;});
- if(installButton)installButton.addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;installButton.hidden=true;});
+ if(installButton)installButton.addEventListener('click',async()=>{if(!deferredInstall){alert('Para instalar: no Chrome do Android toque nos 3 pontinhos (⋮) e escolha “Instalar app”. Se aparecer só “Adicionar à tela inicial”, abra o endereço oficial do site direto no Chrome, e não por dentro do WhatsApp ou do Instagram.');return;}deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;installButton.hidden=true;});
+ setTimeout(()=>{if(installButton&&installButton.hidden&&!window.matchMedia('(display-mode: standalone)').matches){installButton.hidden=false;installButton.textContent='Como instalar';}},4000);
  window.addEventListener('appinstalled',()=>{if(installButton)installButton.hidden=true;});
 
  // Atualiza estatísticas e listas na abertura.
